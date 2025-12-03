@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CSV Merger — Merge CSV files</title>
+<style>
+  :root{
+    --bg:#f6f9fc;
+    --card:#ffffff;
+    --muted:#6b7280;
+    --accent:#2563eb;
+    --accent-600:#1d4ed8;
+    --glass: rgba(255,255,255,0.6);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%}
+  body{
+    margin:0;
+    background: linear-gradient(180deg, #eef2ff 0%, #f6f9fc 45%);
+    color:#0f172a;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px;
+  }
+  .container{ width:100%; max-width:980px; margin:0 auto; }
+  header{ display:flex; align-items:center; gap:16px; margin-bottom:18px; }
+  .logo { width:56px; height:56px; background:linear-gradient(135deg,var(--accent),#7c3aed); border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:20px; box-shadow: 0 6px 18px rgba(37,99,235,0.16); }
+  h1{font-size:20px; margin:0}
+  p.lead{color:var(--muted); margin:4px 0 0; font-size:14px}
+  .card { background:var(--card); border-radius:14px; padding:20px; box-shadow: 0 10px 30px rgba(2,6,23,0.06); display:grid; grid-template-columns: 1fr 320px; gap:18px; align-items:start; }
+  .uploader{ display:flex; flex-direction:column; gap:12px; }
+  .dropzone{ border:2px dashed rgba(15,23,42,0.08); border-radius:10px; padding:18px; text-align:center; background: linear-gradient(180deg, rgba(37,99,235,0.03), rgba(124,58,237,0.01)); transition:all .18s ease; cursor:pointer; min-height:150px; display:flex; align-items:center; justify-content:center; flex-direction:column; }
+  .dropzone.dragover{ border-color: var(--accent); transform:translateY(-4px); box-shadow:0 12px 30px rgba(37,99,235,0.08); }
+  .dropzone .big { font-size:40px; color:var(--accent); margin-bottom:8px; }
+  .dropzone .small { color:var(--muted); font-size:14px; }
+  input[type=file]{ display:none; }
+  .sidebar{ background: linear-gradient(180deg, #ffffff, var(--glass)); border-radius:12px; padding:14px; border:1px solid rgba(15,23,42,0.03); }
+  .row { display:flex; gap:10px; align-items:center; }
+  .label { font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .options { display:flex; gap:8px; flex-direction:column; margin-bottom:10px; }
+  .toggle { display:flex; gap:8px; align-items:center; }
+  .switch { width:40px; height:22px; background:#e6eefc; border-radius:999px; position:relative; cursor:pointer; box-shadow: inset 0 -2px 0 rgba(2,6,23,0.02); }
+  .switch .knob { position:absolute; left:3px; top:3px; width:16px; height:16px; background:white; border-radius:50%; transition:all .18s ease; box-shadow: 0 4px 8px rgba(2,6,23,0.06); }
+  .switch.on{ background: linear-gradient(90deg,var(--accent),var(--accent-600)); }
+  .switch.on .knob{ left:21px; }
+  .file-list{ max-height:300px; overflow:auto; margin-top:8px; display:flex; flex-direction:column; gap:8px; }
+  .file-item{ display:flex; gap:10px; align-items:center; padding:8px; border-radius:8px; border:1px solid rgba(2,6,23,0.03); background:linear-gradient(180deg, #fff, rgba(0,0,0,0.01)); }
+  .file-icon{ width:44px; height:44px; border-radius:8px; background:linear-gradient(180deg,#eef2ff,#fff); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--accent); }
+  .file-meta { flex:1; min-width:0; }
+  .file-meta .name { font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .file-meta .meta { font-size:12px; color:var(--muted); margin-top:3px; }
+  .controls { display:flex; gap:8px; margin-top:12px; align-items:center; }
+  .btn { padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:600; background:var(--accent); color:#fff; box-shadow: 0 8px 20px rgba(37,99,235,0.12); }
+  .btn.secondary{ background:#fff; color:var(--accent); border:1px solid rgba(37,99,235,0.12); box-shadow:none; }
+  .btn[disabled]{ opacity:0.6; cursor:not-allowed; transform:none; box-shadow:none; }
+  .info { font-size:13px; color:var(--muted); margin-top:10px; }
+  .footer { grid-column:1/-1; margin-top:12px; display:flex; gap:12px; align-items:center; justify-content:space-between; color:var(--muted); font-size:13px; }
+  .spinner{ width:18px; height:18px; border-radius:50%; border:3px solid rgba(255,255,255,0.16); border-top-color:rgba(255,255,255,0.9); animation:spin .8s linear infinite; display:inline-block; vertical-align:middle; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @media (max-width:880px){ .card{ grid-template-columns: 1fr; } .sidebar{ order:2 } }
+  textarea{ width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(0,0,0,0.06); min-height:82px; font-family:inherit; }
+  input[type=text]{ padding:8px 10px; border-radius:8px; border:1px solid rgba(0,0,0,0.06); width:100%; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">CM</div>
+      <div>
+        <h1>CSV Merger</h1>
+        <p class="lead">Upload multiple CSVs and download a clean merged file.</p>
+      </div>
+    </header>
+
+    <main class="card" role="main">
+      <!-- Left: drag/drop area & actions -->
+      <section class="uploader" aria-label="Uploader">
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <div class="big">📄</div>
+          <div class="small">Drag & drop CSV files here — or click to browse</div>
+          <div class="small" style="margin-top:8px; color:var(--muted)">You can add multiple files. The first file's columns are used unless you enable <strong>Union</strong>.</div>
+        </div>
+
+        <input id="fileInput" type="file" accept=".csv,text/csv" multiple aria-hidden="true" />
+
+        <!-- Replacements UI -->
+        <div style="margin-top:12px;">
+          <label class="label">Dynamic replacements (one per line `old=new` or JSON object)</label>
+          <textarea id="replacements" placeholder="e.g. foo=bar&#10;Old Value=new value"></textarea>
+          <div style="margin-top:6px; display:flex; gap:8px; align-items:center;">
+            <label style="display:flex; gap:8px; align-items:center;">
+              <input id="caseInsensitive" type="checkbox" /> <span style="font-size:13px; color:#666">Case-insensitive</span>
+            </label>
+            <div style="color:var(--muted); font-size:13px;">(optional)</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; align-items:center;">
+          <label class="label" style="margin:0">Output filename</label>
+          <input id="outName" type="text" placeholder="merged.csv" />
+        </div>
+
+        <div id="uMsg" class="info" aria-live="polite"></div>
+      </section>
+
+      <!-- Right: options & file list -->
+      <aside class="sidebar" aria-label="Options">
+        <div class="options">
+          <div>
+            <div class="label">Options</div>
+            <div class="row toggle" title="Union headers from all files">
+              <div id="switch" class="switch" role="switch" aria-checked="false">
+                <div class="knob"></div>
+              </div>
+              <div>
+                <div style="font-weight:600">Union headers</div>
+                <div style="font-size:12px; color:var(--muted)">Keep all columns from every file (missing values filled)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:8px;">
+          <div class="label">Files</div>
+          <div id="fileList" class="file-list" aria-live="polite"></div>
+        </div>
+
+        <div class="controls">
+          <button id="mergeBtn" class="btn">Merge & Download</button>
+          <button id="clearBtn" class="btn secondary">Clear</button>
+        </div>
+
+        <div class="info" id="status">No files selected.</div>
+      </aside>
+
+      <div class="footer">
+        <div>Built with ❤️ — CSV Merger</div>
+        <div style="color:var(--muted)">Tip: Try <strong>Union headers</strong> if columns differ across files</div>
+      </div>
+    </main>
+  </div>
+
+<script>
+/* UI logic */
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileList = document.getElementById('fileList');
+const mergeBtn = document.getElementById('mergeBtn');
+const clearBtn = document.getElementById('clearBtn');
+const status = document.getElementById('status');
+const uMsg = document.getElementById('uMsg');
+const outName = document.getElementById('outName');
+const switchEl = document.getElementById('switch');
+const replacementsEl = document.getElementById('replacements');
+const caseInsEl = document.getElementById('caseInsensitive');
+
+let files = [];
+let unionOn = false;
+
+function humanSize(n){
+  if(n<1024) return n+" B";
+  if(n<1024*1024) return (n/1024).toFixed(1)+" KB";
+  return (n/1024/1024).toFixed(2)+" MB";
+}
+
+function refreshList(){
+  fileList.innerHTML = '';
+  if(!files.length){
+    status.textContent = 'No files selected.';
+    uMsg.textContent = '';
+    return;
+  }
+  status.textContent = files.length + (files.length===1 ? ' file selected' : ' files selected');
+
+  files.forEach((f, idx) => {
+    const item = document.createElement('div'); item.className='file-item';
+    const icon = document.createElement('div'); icon.className='file-icon'; icon.textContent='CSV';
+    const meta = document.createElement('div'); meta.className='file-meta';
+    const name = document.createElement('div'); name.className='name'; name.textContent = f.name;
+    const sub = document.createElement('div'); sub.className='meta'; sub.textContent = humanSize(f.size);
+    meta.appendChild(name); meta.appendChild(sub);
+    const rem = document.createElement('button'); rem.className='btn secondary'; rem.style.padding='6px 8px'; rem.textContent='Remove';
+    rem.onclick = ()=>{ files.splice(idx,1); refreshList(); };
+    item.appendChild(icon); item.appendChild(meta); item.appendChild(rem);
+    fileList.appendChild(item);
+  });
+
+  tryPreviewFirst();
+}
+
+async function tryPreviewFirst(){
+  if(!files.length) { uMsg.textContent=''; return; }
+  const f = files[0];
+  try{
+    const txt = await f.text();
+    const firstLine = txt.split(/\r?\n/)[0] || '';
+    const cols = firstLine.split(',').map(s=>s.trim()).filter(Boolean);
+    uMsg.textContent = cols.length ? `Detected columns in first file: ${cols.join(', ')}` : '';
+  }catch(e){
+    uMsg.textContent = '';
+  }
+}
+
+dropzone.addEventListener('click', ()=> fileInput.click());
+dropzone.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' ') fileInput.click(); });
+
+['dragenter','dragover'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{
+    e.preventDefault(); dropzone.classList.add('dragover');
+  });
+});
+['dragleave','drop'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{
+    e.preventDefault(); dropzone.classList.remove('dragover');
+  });
+});
+
+dropzone.addEventListener('drop', e=>{
+  const dropped = Array.from(e.dataTransfer.files || []);
+  addFiles(dropped);
+});
+
+fileInput.addEventListener('change', e=>{
+  const selected = Array.from(e.target.files || []);
+  addFiles(selected);
+});
+
+function addFiles(list){
+  const accepted = list.filter(f => f.name.toLowerCase().endsWith('.csv'));
+  accepted.forEach(f => files.push(f));
+  if(list.length && !accepted.length){
+    alert('Only CSV files are accepted.');
+  }
+  refreshList();
+}
+
+switchEl.addEventListener('click', ()=>{
+  unionOn = !unionOn;
+  switchEl.classList.toggle('on', unionOn);
+  switchEl.setAttribute('aria-checked', String(unionOn));
+});
+
+clearBtn.addEventListener('click', ()=>{ files = []; fileInput.value=''; refreshList(); });
+
+mergeBtn.addEventListener('click', async ()=>{
+  if(!files.length){ alert('Please add CSV files first.'); return; }
+
+  const fd = new FormData();
+  for(const f of files) fd.append('files', f, f.name);
+
+  // replacements + case-insensitive
+  const replacementsVal = replacementsEl?.value?.trim();
+  if (replacementsVal) fd.append('replacements', replacementsVal);
+  const caseInsensitive = caseInsEl?.checked;
+  fd.append('case_insensitive', caseInsensitive ? 'true' : 'false');
+
+  const union = unionOn ? 'true' : 'false';
+  const filename = (outName.value && outName.value.trim()) ? outName.value.trim() : 'merged.csv';
+
+  mergeBtn.disabled = true;
+  mergeBtn.innerHTML = '<span class="spinner"></span> Merging...';
+  status.textContent = 'Uploading files and merging...';
+
+  try{
+    const res = await fetch(`/download-merge?union=${union}`, {
+      method: 'POST',
+      body: fd
+    });
+
+    if(!res.ok){
+      const json = await res.json().catch(()=>null);
+      throw new Error(json?.error || `Server returned ${res.status}`);
+    }
+
+    const blob = await res.blob();
+    let out = filename;
+    const cd = res.headers.get('Content-Disposition') || '';
+    const match = cd.match(/filename="([^"]+)"/);
+    if(!out || out==='merged.csv'){
+      if(match) out = match[1];
+    }
+    if(!out.toLowerCase().endsWith('.csv')) out += '.csv';
+
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = out;
+    document.body.appendChild(a); a.click(); a.remove();
+    window.URL.revokeObjectURL(url);
+
+    status.textContent = 'Download complete — saved as ' + out;
+  }catch(err){
+    console.error(err);
+    status.textContent = 'Error: ' + (err.message || 'Failed to merge');
+    alert('Error: ' + (err.message || 'Failed to merge files'));
+  }finally{
+    mergeBtn.disabled = false;
+    mergeBtn.textContent = 'Merge & Download';
+  }
+});
+
+refreshList();
+</script>
+</body>
+</html> 
